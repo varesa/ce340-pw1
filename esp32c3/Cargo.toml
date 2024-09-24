@@ -19,7 +19,7 @@ rtt-target = "0.5.0"
 panic-rtt-target = "0.1.2"
 
 # rtic framework
-rtic = { git = "https://github.com/rtic-rs/rtic", features = [
+rtic = { git = "https://github.com/rtic-rs/rtic", rev = "056616c", features = [
     "riscv-esp32c3-backend",
 ] }
 # This should be temporary. As soon as the pull request is closed, we should use the monotonics
