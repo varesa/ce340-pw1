@@ -1,0 +1,34 @@
+[package]
+name = "dep-emb-pw1-tap-tempo"
+version = "0.1.0"
+authors = ["Esa Varemo <git@esav.fi>"]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+esp-backtrace = { version = "0.14.2", features = [
+    "esp32c3",
+    "exception-handler",
+    "panic-handler",
+    "println",
+] }
+esp-hal = { version = "0.21.0", features = [ "esp32c3" ] }
+esp-println = { version = "0.12.0", features = ["esp32c3", "log"] }
+esp32c3 = {version = "0.25.0", features = ["critical-section"]}
+log = { version = "0.4.22" }
+rtic = { git = "https://github.com/rtic-rs/rtic", rev = "1f6b6a42e5d581300dc3f72ebe489ea1380fe0ef", features = ["riscv-esp32c3-backend"] }
+rtic-monotonics = { git = "https://github.com/rtic-rs/rtic", rev = "1f6b6a42e5d581300dc3f72ebe489ea1380fe0ef", features = ["esp32c3-systimer"] }
+
+[profile.dev]
+# Rust debug is too slow.
+# For debug builds always builds with some optimization
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1 # LLVM can perform better optimizations using a single thread
+debug = 2
+debug-assertions = false
+incremental = false
+lto = 'fat'
+opt-level = 's'
+overflow-checks = false
