@@ -1,12 +1,12 @@
 use core::mem::MaybeUninit;
 
-pub struct RingBuffer<T, const SIZE: usize> {
+pub struct UnorderedRingBuffer<T, const SIZE: usize> {
     values: [T; SIZE],
     next_pos: usize,
     len: usize,
 }
 
-impl<T, const SIZE: usize> RingBuffer<T, SIZE> {
+impl<T, const SIZE: usize> UnorderedRingBuffer<T, SIZE> {
     pub fn new() -> Self {
         Self {
             // https://rust-lang.github.io/rust-clippy/master/index.html#uninit_assumed_init
@@ -25,12 +25,11 @@ impl<T, const SIZE: usize> RingBuffer<T, SIZE> {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &T> {
-        todo!("To be implemented. The following two line is present to give a type hint");
-        self.values.iter()
+        self.values[0..self.len].iter()
     }
 }
 
-impl<T, const SIZE: usize> Default for RingBuffer<T, SIZE> {
+impl<T, const SIZE: usize> Default for UnorderedRingBuffer<T, SIZE> {
     fn default() -> Self {
         Self::new()
     }

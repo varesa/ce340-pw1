@@ -5,7 +5,7 @@ mod ringbuffer;
 
 #[rtic::app(device = esp32c3, dispatchers=[FROM_CPU_INTR0, FROM_CPU_INTR1])]
 mod app {
-    use crate::ringbuffer::RingBuffer;
+    use crate::ringbuffer::UnorderedRingBuffer;
     use esp_backtrace as _;
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
     use esp_println::println;
@@ -16,14 +16,16 @@ mod app {
     type Duration = <Mono as Monotonic>::Duration;
 
     #[shared]
-    struct Shared {}
+    struct Shared {
+        average_interval: Option<u64>,
+    }
 
     #[local]
     struct Local {
         button: Input<'static, AnyPin>,
         led: Output<'static, AnyPin>,
         last_button_press: Option<Instant>,
-        intervals: RingBuffer<Duration, 5>,
+        intervals: UnorderedRingBuffer<Duration, 5>,
     }
 
     #[init]
@@ -43,12 +45,14 @@ mod app {
         blinker::spawn().unwrap();
 
         (
-            Shared {},
+            Shared {
+                average_interval: None,
+            },
             Local {
                 button,
                 led,
                 last_button_press: None,
-                intervals: RingBuffer::<Duration, 5>::new(),
+                intervals: UnorderedRingBuffer::<Duration, 5>::new(),
             },
         )
     }
@@ -62,22 +66,42 @@ mod app {
         loop {}
     }
 
-    #[task(local=[led], priority = 2)]
-    async fn blinker(cx: blinker::Context) {
+    #[task(local=[led], shared=[average_interval], priority = 2)]
+    async fn blinker(mut cx: blinker::Context) {
         loop {
-            Mono::delay(500.millis()).await;
+            let interval = cx.shared.average_interval.lock(|interval| *interval);
+            if let Some(interval) = interval {
+                Mono::delay(Duration::from_ticks(interval)).await;
+            } else {
+                Mono::delay(500.millis()).await;
+            };
             cx.local.led.toggle();
         }
     }
 
-    #[task(binds=GPIO, local=[button, last_button_press, intervals], priority = 3)]
-    fn gpio_handler(cx: gpio_handler::Context) {
+    #[task(binds=GPIO, local=[button, last_button_press, intervals], shared=[average_interval], priority = 3)]
+    fn gpio_handler(mut cx: gpio_handler::Context) {
         cx.local.button.clear_interrupt();
+
+        println!("button");
 
         let now = Mono::now();
         if let Some(last) = *cx.local.last_button_press {
             let diff = now - last;
             cx.local.intervals.add(diff);
+
+            let mut sum = 0;
+            let mut count = 0;
+
+            for duration in cx.local.intervals.iter() {
+                sum += duration.ticks();
+                count += 1;
+            }
+
+            let avg = sum / count;
+            cx.shared.average_interval.lock(|interval| {
+                *interval = Some(avg);
+            });
         }
 
         *cx.local.last_button_press = Some(now);
