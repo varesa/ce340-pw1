@@ -1,7 +1,11 @@
 #![no_main]
 #![no_std]
+
+mod ringbuffer;
+
 #[rtic::app(device = esp32c3, dispatchers=[FROM_CPU_INTR0, FROM_CPU_INTR1])]
 mod app {
+    use crate::ringbuffer::RingBuffer;
     use esp_backtrace as _;
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Pull};
     use esp_println::println;
@@ -18,6 +22,7 @@ mod app {
     struct Local {
         button: Input<'static, AnyPin>,
         last_button_press: Option<Instant>,
+        intervals: RingBuffer<Duration, 5>,
     }
 
     #[init]
@@ -36,6 +41,7 @@ mod app {
             Local {
                 button,
                 last_button_press: None,
+                intervals: RingBuffer::<Duration, 5>::new(),
             },
         )
     }
@@ -43,13 +49,22 @@ mod app {
     #[idle]
     fn idle(_: idle::Context) -> ! {
         println!("idle");
+
+        // TODO: investigate if we can sleep instead
+        #[allow(clippy::empty_loop)]
         loop {}
     }
 
-    #[task(binds=GPIO, local=[button, last_button_press], priority = 3)]
+    #[task(binds=GPIO, local=[button, last_button_press, intervals], priority = 3)]
     fn gpio_handler(cx: gpio_handler::Context) {
         cx.local.button.clear_interrupt();
+
         let now = Mono::now();
+        if let Some(last) = *cx.local.last_button_press {
+            let diff = now - last;
+            cx.local.intervals.add(diff);
+        }
+
         *cx.local.last_button_press = Some(now);
     }
 }
