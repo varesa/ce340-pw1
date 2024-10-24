@@ -94,6 +94,7 @@ mod tests {
         let mut matcher = RollingAverage::<10>::new();
         matcher.insert_new(100);
         matcher.insert_new(100);
+        matcher.insert_new(10000);
         matcher.insert_new(600);
         matcher.insert_new(700);
         assert_eq!(matcher.average(), Some(650));
