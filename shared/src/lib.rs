@@ -1,7 +1,7 @@
 #![no_std]
 
 mod ringbuffer;
-mod ticks_counter;
+mod rolling_average;
 
 pub use ringbuffer::RingBuffer;
-pub use ticks_counter::TickCounter;
+pub use rolling_average::RollingAverage;

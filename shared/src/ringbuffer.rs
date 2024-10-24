@@ -1,5 +1,7 @@
 use core::mem::MaybeUninit;
 
+/// A ring buffer for storing a sequence of values up to SIZE. When capacity is exceeded, older values
+/// will be overwritten.
 pub struct RingBuffer<T: Copy, const SIZE: usize> {
     values: [T; SIZE],
     next_pos: usize,
@@ -39,6 +41,11 @@ impl<T: Copy, const SIZE: usize> RingBuffer<T, SIZE> {
     /// Return an iterator on the values. The order is the raw storage layout and not the
     /// insertion order. This is simpler for use cases where all the values are for example summed
     /// together and order doesn't matter.
+    ///
+    /// An ordered version of this could be fairly simply created by handling two cases:
+    /// - if len < SIZE or len == size && next_pos == 0: Just return a simple iterator like now
+    /// - if len == size && next_pos != 0: Return an iterator from next_pos to end chained with a
+    ///   second iterator from the start to next_pos-1
     pub fn iter_unordered(&self) -> impl Iterator<Item = &T> {
         // CAUTION: Some memory may be uninitialized. Only reading up to `len` elements is allowed
         self.values[0..self.len].iter()
@@ -63,6 +70,7 @@ impl<T: Copy, const SIZE: usize> RingBuffer<T, SIZE> {
     }
 }
 
+/// Clippy thinks we should also implement Default
 impl<T: Copy, const SIZE: usize> Default for RingBuffer<T, SIZE> {
     fn default() -> Self {
         Self::new()

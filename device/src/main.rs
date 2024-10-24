@@ -12,7 +12,7 @@ mod app {
     use rtic::Mutex;
     use rtic_monotonics::esp32c3::prelude::*;
     use rtic_monotonics::rtic_time::embedded_hal::digital::InputPin;
-    use shared::TickCounter;
+    use shared::RollingAverage;
 
     esp32c3_systimer_monotonic!(Mono);
     type Instant = <Mono as Monotonic>::Instant;
@@ -29,8 +29,8 @@ mod app {
         button: Input<'static, AnyPin>,
         led: Output<'static, AnyPin>,
         last_button_press: Option<Instant>,
-        tempo_matcher: TickCounter<10>,
-        length_matcher: TickCounter<10>,
+        tempo_matcher: RollingAverage<10>,
+        length_matcher: RollingAverage<10>,
         rtc: Rtc<'static>,
         sleep_timer: TimerWakeupSource,
     }
@@ -63,8 +63,8 @@ mod app {
                 button,
                 led,
                 last_button_press: None,
-                tempo_matcher: TickCounter::new(),
-                length_matcher: TickCounter::new(),
+                tempo_matcher: RollingAverage::new(),
+                length_matcher: RollingAverage::new(),
                 sleep_timer,
                 rtc,
             },
