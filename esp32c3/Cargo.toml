@@ -11,23 +11,22 @@ critical-section = "1.1.2"
 cfg-if = "1.0.0"
 
 # target dependency
-esp-hal-smartled = { version = "0.9.0", features=["esp32c3"] }
-esp-hal = { version = "0.16.1", features = ["esp32c3", "direct-vectoring", "interrupt-preemption"] }
-esp32c3 = { version = "0.22.0", features = ["critical-section"] }
+esp-hal = { version = "0.21.0", features = ["esp32c3"] }
+esp-println = { version = "0.12.0", features = ["esp32c3", "log"] }
+esp32c3 = { version = "0.25.0", features = ["critical-section"] }
+esp-backtrace = { version = "0.14.2", features = [
+    "esp32c3",
+    "exception-handler",
+    "panic-handler",
+    "println",
+] }
 # tracing and panic handling
 rtt-target = "0.5.0"
 panic-rtt-target = "0.1.2"
 
 # rtic framework
-rtic = { git = "https://github.com/rtic-rs/rtic", rev = "056616c", features = [
-    "riscv-esp32c3-backend",
-] }
-# This should be temporary. As soon as the pull request is closed, we should use the monotonics
-# version from the RTIC upstream.
-rtic-monotonics = { git = "https://github.com/onsdagens/rtic", branch = "monotonic-2024", features = [
-    "esp32c3-systimer",
-] }
-rtic-sync = { git = 'https://github.com/rtic-rs/rtic' }
+rtic = { git = "https://github.com/rtic-rs/rtic", rev = "1f6b6a42e5d581300dc3f72ebe489ea1380fe0ef", features = ["riscv-esp32c3-backend"] }
+rtic-monotonics = { git = "https://github.com/rtic-rs/rtic", rev = "1f6b6a42e5d581300dc3f72ebe489ea1380fe0ef", features = ["esp32c3-systimer"] }
 
 # external libraries used
 ssmarshal = { version = "1.0.0", default-features = false }

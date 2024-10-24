@@ -1,4 +1,7 @@
-#![cfg_attr(not(test), no_std)]
+#![no_std]
 
-pub mod shift_register;
+mod ringbuffer;
+mod rolling_average;
 
+pub use ringbuffer::RingBuffer;
+pub use rolling_average::RollingAverage;
