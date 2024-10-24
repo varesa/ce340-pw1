@@ -7,6 +7,7 @@ mod app {
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
     use esp_println::println;
     use rtic_monotonics::esp32c3::prelude::*;
+    use rtic_monotonics::rtic_time::embedded_hal::digital::InputPin;
     use shared::MatchTicks;
 
     esp32c3_systimer_monotonic!(Mono);
@@ -16,6 +17,7 @@ mod app {
     #[shared]
     struct Shared {
         average_interval: Option<u64>,
+        average_duration: Option<u64>,
     }
 
     #[local]
@@ -34,7 +36,7 @@ mod app {
         let io = Io::new_no_bind_interrupt(peripherals.GPIO, peripherals.IO_MUX);
 
         let mut button = Input::new(io.pins.gpio9, Pull::Up);
-        button.listen(Event::FallingEdge);
+        button.listen(Event::AnyEdge);
 
         let led = Output::new(io.pins.gpio7, Level::Low);
 
@@ -46,6 +48,7 @@ mod app {
         (
             Shared {
                 average_interval: None,
+                average_duration: None,
             },
             Local {
                 button,
@@ -79,28 +82,49 @@ mod app {
         }
     }
 
-    #[task(binds=GPIO, local=[button, last_button_press, tempo_matcher, length_matcher], shared=[average_interval], priority = 3)]
+    #[task(binds=GPIO, local=[button, last_button_press, tempo_matcher, length_matcher], shared=[average_interval, average_duration], priority = 3)]
     fn gpio_handler(mut cx: gpio_handler::Context) {
         cx.local.button.clear_interrupt();
-
         println!("button");
 
         let now = Mono::now();
-        if let Some(last) = *cx.local.last_button_press {
-            let diff = now - last;
 
-            cx.local.tempo_matcher.insert_new(diff.ticks());
-            let avg = cx
-                .local
-                .tempo_matcher
-                .average()
-                .expect("Not empty due to insert above");
+        let is_button_down = cx.local.button.is_low().expect("infallible");
+        let last_time = *cx.local.last_button_press;
 
-            cx.shared.average_interval.lock(|interval| {
-                *interval = Some(avg);
-            });
+        match (is_button_down, last_time) {
+            (true, None) => *cx.local.last_button_press = Some(now),
+            (false, None) => {}
+            (true, Some(last)) => {
+                let diff = now - last;
+
+                cx.local.tempo_matcher.insert_new(diff.ticks());
+                let avg = cx
+                    .local
+                    .tempo_matcher
+                    .average()
+                    .expect("Not empty due to insert above");
+
+                cx.shared.average_interval.lock(|interval| {
+                    *interval = Some(avg);
+                });
+
+                *cx.local.last_button_press = Some(now);
+            }
+            (false, Some(last)) => {
+                let diff = now - last;
+
+                cx.local.length_matcher.insert_new(diff.ticks());
+                let avg = cx
+                    .local
+                    .tempo_matcher
+                    .average()
+                    .expect("Not empty due to insert above");
+
+                cx.shared.average_duration.lock(|interval| {
+                    *interval = Some(avg);
+                });
+            }
         }
-
-        *cx.local.last_button_press = Some(now);
     }
 }
