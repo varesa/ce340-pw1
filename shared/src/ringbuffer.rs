@@ -1,12 +1,12 @@
 use core::mem::MaybeUninit;
 
-pub struct RingBuffer<T, const SIZE: usize> {
+pub struct RingBuffer<T: Copy, const SIZE: usize> {
     values: [T; SIZE],
     next_pos: usize,
     len: usize,
 }
 
-impl<T, const SIZE: usize> RingBuffer<T, SIZE> {
+impl<T: Copy, const SIZE: usize> RingBuffer<T, SIZE> {
     pub fn new() -> Self {
         Self {
             // https://rust-lang.github.io/rust-clippy/master/index.html#uninit_assumed_init
@@ -28,15 +28,13 @@ impl<T, const SIZE: usize> RingBuffer<T, SIZE> {
         self.values[0..self.len].iter()
     }
 
-    pub fn last(&self) -> Option<&T> {
+    pub fn last(&self) -> Option<T> {
         if self.len == 0 {
             None
+        } else if self.next_pos == 0 {
+            Some(self.values[self.len - 1])
         } else {
-            if self.next_pos == 0 {
-                Some(&self.values[self.len - 1])
-            } else {
-                Some(&self.values[self.next_pos - 1])
-            }
+            Some(self.values[self.next_pos - 1])
         }
     }
 
@@ -46,7 +44,7 @@ impl<T, const SIZE: usize> RingBuffer<T, SIZE> {
     }
 }
 
-impl<T, const SIZE: usize> Default for RingBuffer<T, SIZE> {
+impl<T: Copy, const SIZE: usize> Default for RingBuffer<T, SIZE> {
     fn default() -> Self {
         Self::new()
     }

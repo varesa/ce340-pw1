@@ -7,7 +7,7 @@ mod app {
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
     use esp_println::println;
     use rtic_monotonics::esp32c3::prelude::*;
-    use shared::ringbuffer::RingBuffer;
+    use shared::MatchTicks;
 
     esp32c3_systimer_monotonic!(Mono);
     type Instant = <Mono as Monotonic>::Instant;
@@ -23,7 +23,8 @@ mod app {
         button: Input<'static, AnyPin>,
         led: Output<'static, AnyPin>,
         last_button_press: Option<Instant>,
-        intervals: RingBuffer<Duration, 5>,
+        tempo_matcher: MatchTicks<10>,
+        length_matcher: MatchTicks<10>,
     }
 
     #[init]
@@ -50,7 +51,8 @@ mod app {
                 button,
                 led,
                 last_button_press: None,
-                intervals: RingBuffer::<Duration, 5>::new(),
+                tempo_matcher: MatchTicks::new(),
+                length_matcher: MatchTicks::new(),
             },
         )
     }
@@ -77,7 +79,7 @@ mod app {
         }
     }
 
-    #[task(binds=GPIO, local=[button, last_button_press, intervals], shared=[average_interval], priority = 3)]
+    #[task(binds=GPIO, local=[button, last_button_press, tempo_matcher, length_matcher], shared=[average_interval], priority = 3)]
     fn gpio_handler(mut cx: gpio_handler::Context) {
         cx.local.button.clear_interrupt();
 
@@ -86,17 +88,14 @@ mod app {
         let now = Mono::now();
         if let Some(last) = *cx.local.last_button_press {
             let diff = now - last;
-            cx.local.intervals.push(diff);
 
-            let mut sum = 0;
-            let mut count = 0;
+            cx.local.tempo_matcher.insert_new(diff.ticks());
+            let avg = cx
+                .local
+                .tempo_matcher
+                .average()
+                .expect("Not empty due to insert above");
 
-            for duration in cx.local.intervals.iter_unordered() {
-                sum += duration.ticks();
-                count += 1;
-            }
-
-            let avg = sum / count;
             cx.shared.average_interval.lock(|interval| {
                 *interval = Some(avg);
             });
