@@ -44,3 +44,46 @@ impl<const SIZE: usize> Default for MatchTicks<SIZE> {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Test that getting an average correctly returns None without any values
+    #[test]
+    fn test_empty() {
+        let matcher = MatchTicks::<5>::new();
+        assert_eq!(matcher.average(), None);
+    }
+
+    /// Test that basic averaging works
+    #[test]
+    fn test_simple() {
+        let mut matcher = MatchTicks::<5>::new();
+        matcher.insert_new(100);
+        matcher.insert_new(100);
+        matcher.insert_new(100);
+        assert_eq!(matcher.average(), Some(100));
+    }
+
+    /// Test that adding more values than the capacity works
+    #[test]
+    fn test_wrap() {
+        let mut matcher = MatchTicks::<2>::new();
+        matcher.insert_new(100);
+        matcher.insert_new(200);
+        matcher.insert_new(300);
+        assert_eq!(matcher.average(), Some(250));
+    }
+
+    /// Test that detecting a changed period works
+    #[test]
+    fn test_reset() {
+        let mut matcher = MatchTicks::<10>::new();
+        matcher.insert_new(100);
+        matcher.insert_new(100);
+        matcher.insert_new(600);
+        matcher.insert_new(700);
+        assert_eq!(matcher.average(), Some(650));
+    }
+}

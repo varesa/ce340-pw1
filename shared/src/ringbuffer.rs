@@ -11,13 +11,23 @@ impl<T: Copy, const SIZE: usize> RingBuffer<T, SIZE> {
         Self {
             // SAFETY: https://rust-lang.github.io/rust-clippy/master/index.html#uninit_assumed_init
             // uninit().assume_init() on an array is defined/acceptable, as long as no reads are
-            // done to uninitialized cells
+            // done to uninitialized cells.
+            //
+            // Alternatives would be:
+            // - Initialize with default values, but this would require adding Default trait bound to T
+            // - Making every cell Option<T>, but this would make usage of the buffer a lot harder
+            //
+            // This unsafe (un)initialization allows a much more flexible/simple public interface
+            // while still remaining sound
             #[allow(clippy::uninit_assumed_init)]
             values: unsafe { MaybeUninit::uninit().assume_init() },
             next_pos: 0,
             len: 0,
         }
     }
+
+    /// Push a new value onto the buffer. If capacity is exceeded, start overwriting from the
+    /// oldest value inserted.
     pub fn push(&mut self, value: T) {
         self.values[self.next_pos] = value;
         self.next_pos = (self.next_pos + 1) % SIZE;
@@ -26,10 +36,15 @@ impl<T: Copy, const SIZE: usize> RingBuffer<T, SIZE> {
         }
     }
 
+    /// Return an iterator on the values. The order is the raw storage layout and not the
+    /// insertion order. This is simpler for use cases where all the values are for example summed
+    /// together and order doesn't matter.
     pub fn iter_unordered(&self) -> impl Iterator<Item = &T> {
+        // CAUTION: Some memory may be uninitialized. Only reading up to `len` elements is allowed
         self.values[0..self.len].iter()
     }
 
+    /// Get the last element inserted, if present
     pub fn last(&self) -> Option<T> {
         if self.len == 0 {
             None
@@ -40,6 +55,8 @@ impl<T: Copy, const SIZE: usize> RingBuffer<T, SIZE> {
         }
     }
 
+    /// Mark the buffer as empty. Does not actually deallocate memory/overwrite old entires, but
+    /// marks them as unused.
     pub fn clear(&mut self) {
         self.next_pos = 0;
         self.len = 0;
@@ -57,6 +74,7 @@ mod tests {
     // Note this useful idiom: importing names from outer (for mod tests) scope.
     use super::*;
 
+    /// Test that reading from an empty buffer works as expected
     #[test]
     fn test_empty() {
         let rb = RingBuffer::<u8, 3>::new();
@@ -64,6 +82,7 @@ mod tests {
         assert_eq!(rb.iter_unordered().count(), 0);
     }
 
+    /// Test that basic values can be inserted up to capacity
     #[test]
     fn test_push() {
         let mut rb = RingBuffer::<u8, 3>::new();
@@ -77,6 +96,7 @@ mod tests {
         assert_eq!(iter.next(), None);
     }
 
+    /// Test that inserting more values than capacity works as intended
     #[test]
     fn test_wrap() {
         let mut rb = RingBuffer::<u8, 3>::new();
@@ -91,6 +111,7 @@ mod tests {
         assert_eq!(iter.next(), None);
     }
 
+    /// Test that clearing the buffer works
     #[test]
     fn test_clear() {
         let mut rb = RingBuffer::<u8, 3>::new();
