@@ -7,7 +7,7 @@ mod app {
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
     use esp_println::println;
     use rtic_monotonics::esp32c3::prelude::*;
-    use shared::ringbuffer::UnorderedRingBuffer;
+    use shared::ringbuffer::RingBuffer;
 
     esp32c3_systimer_monotonic!(Mono);
     type Instant = <Mono as Monotonic>::Instant;
@@ -23,7 +23,7 @@ mod app {
         button: Input<'static, AnyPin>,
         led: Output<'static, AnyPin>,
         last_button_press: Option<Instant>,
-        intervals: UnorderedRingBuffer<Duration, 5>,
+        intervals: RingBuffer<Duration, 5>,
     }
 
     #[init]
@@ -50,7 +50,7 @@ mod app {
                 button,
                 led,
                 last_button_press: None,
-                intervals: UnorderedRingBuffer::<Duration, 5>::new(),
+                intervals: RingBuffer::<Duration, 5>::new(),
             },
         )
     }
@@ -86,12 +86,12 @@ mod app {
         let now = Mono::now();
         if let Some(last) = *cx.local.last_button_press {
             let diff = now - last;
-            cx.local.intervals.add(diff);
+            cx.local.intervals.push(diff);
 
             let mut sum = 0;
             let mut count = 0;
 
-            for duration in cx.local.intervals.iter() {
+            for duration in cx.local.intervals.iter_unordered() {
                 sum += duration.ticks();
                 count += 1;
             }
