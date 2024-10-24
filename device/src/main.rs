@@ -1,15 +1,13 @@
 #![no_main]
 #![no_std]
 
-mod ringbuffer;
-
 #[rtic::app(device = esp32c3, dispatchers=[FROM_CPU_INTR0, FROM_CPU_INTR1])]
 mod app {
-    use crate::ringbuffer::UnorderedRingBuffer;
     use esp_backtrace as _;
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
     use esp_println::println;
     use rtic_monotonics::esp32c3::prelude::*;
+    use shared::ringbuffer::UnorderedRingBuffer;
 
     esp32c3_systimer_monotonic!(Mono);
     type Instant = <Mono as Monotonic>::Instant;
