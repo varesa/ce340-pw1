@@ -1,10 +1,10 @@
 use crate::RingBuffer;
 
-pub struct MatchTicks<const SIZE: usize> {
+pub struct TickCounter<const SIZE: usize> {
     buffer: RingBuffer<u64, SIZE>,
 }
 
-impl<const SIZE: usize> MatchTicks<SIZE> {
+impl<const SIZE: usize> TickCounter<SIZE> {
     pub fn new() -> Self {
         Self {
             buffer: RingBuffer::<u64, SIZE>::new(),
@@ -17,6 +17,7 @@ impl<const SIZE: usize> MatchTicks<SIZE> {
             if 2 * value < last || value > 2 * last {
                 // Then clear the old values
                 self.buffer.clear();
+                return;
             }
         }
         self.buffer.push(value);
@@ -39,7 +40,7 @@ impl<const SIZE: usize> MatchTicks<SIZE> {
     }
 }
 
-impl<const SIZE: usize> Default for MatchTicks<SIZE> {
+impl<const SIZE: usize> Default for TickCounter<SIZE> {
     fn default() -> Self {
         Self::new()
     }
@@ -52,14 +53,14 @@ mod tests {
     /// Test that getting an average correctly returns None without any values
     #[test]
     fn test_empty() {
-        let matcher = MatchTicks::<5>::new();
+        let matcher = TickCounter::<5>::new();
         assert_eq!(matcher.average(), None);
     }
 
     /// Test that basic averaging works
     #[test]
     fn test_simple() {
-        let mut matcher = MatchTicks::<5>::new();
+        let mut matcher = TickCounter::<5>::new();
         matcher.insert_new(100);
         matcher.insert_new(100);
         matcher.insert_new(100);
@@ -69,7 +70,7 @@ mod tests {
     /// Test that adding more values than the capacity works
     #[test]
     fn test_wrap() {
-        let mut matcher = MatchTicks::<2>::new();
+        let mut matcher = TickCounter::<2>::new();
         matcher.insert_new(100);
         matcher.insert_new(200);
         matcher.insert_new(300);
@@ -79,7 +80,7 @@ mod tests {
     /// Test that detecting a changed period works
     #[test]
     fn test_reset() {
-        let mut matcher = MatchTicks::<10>::new();
+        let mut matcher = TickCounter::<10>::new();
         matcher.insert_new(100);
         matcher.insert_new(100);
         matcher.insert_new(600);

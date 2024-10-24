@@ -3,12 +3,15 @@
 
 #[rtic::app(device = esp32c3, dispatchers=[FROM_CPU_INTR0, FROM_CPU_INTR1])]
 mod app {
+    use core::arch::asm;
     use esp_backtrace as _;
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
+    use esp_hal::rtc_cntl::sleep::TimerWakeupSource;
+    use esp_hal::rtc_cntl::Rtc;
     use esp_println::println;
     use rtic_monotonics::esp32c3::prelude::*;
     use rtic_monotonics::rtic_time::embedded_hal::digital::InputPin;
-    use shared::MatchTicks;
+    use shared::TickCounter;
 
     esp32c3_systimer_monotonic!(Mono);
     type Instant = <Mono as Monotonic>::Instant;
@@ -25,8 +28,10 @@ mod app {
         button: Input<'static, AnyPin>,
         led: Output<'static, AnyPin>,
         last_button_press: Option<Instant>,
-        tempo_matcher: MatchTicks<10>,
-        length_matcher: MatchTicks<10>,
+        tempo_matcher: TickCounter<10>,
+        length_matcher: TickCounter<10>,
+        rtc: Rtc<'static>,
+        sleep_timer: TimerWakeupSource,
     }
 
     #[init]
@@ -34,9 +39,12 @@ mod app {
         println!("init");
         let peripherals = esp_hal::init(esp_hal::Config::default());
         let io = Io::new_no_bind_interrupt(peripherals.GPIO, peripherals.IO_MUX);
+        let mut rtc = Rtc::new(peripherals.LPWR);
 
         let mut button = Input::new(io.pins.gpio9, Pull::Up);
         button.listen(Event::AnyEdge);
+
+        let sleep_timer = TimerWakeupSource::new(core::time::Duration::from_millis(1));
 
         let led = Output::new(io.pins.gpio7, Level::Low);
 
@@ -54,19 +62,22 @@ mod app {
                 button,
                 led,
                 last_button_press: None,
-                tempo_matcher: MatchTicks::new(),
-                length_matcher: MatchTicks::new(),
+                tempo_matcher: TickCounter::new(),
+                length_matcher: TickCounter::new(),
+                sleep_timer,
+                rtc,
             },
         )
     }
 
-    #[idle]
-    fn idle(_: idle::Context) -> ! {
-        println!("idle");
-
-        // TODO: investigate if we can sleep instead
-        #[allow(clippy::empty_loop)]
-        loop {}
+    #[idle(local=[sleep_timer, rtc])]
+    fn idle(cx: idle::Context) -> ! {
+        //println!("idle");
+        loop {
+            //println!("Sleeping");
+            unsafe { asm!("wfi") };
+            //println!("waking");
+        }
     }
 
     #[task(local=[led], shared=[average_interval, average_duration], priority = 2)]
