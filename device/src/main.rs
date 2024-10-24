@@ -73,34 +73,16 @@ mod app {
 
     #[task(local=[led], shared=[average_interval, average_duration], priority = 2)]
     async fn blinker(mut cx: blinker::Context) {
-        let mut last_interval = None;
-        let mut next_off = None;
-        let mut next_on = None;
-
         loop {
             let interval = cx.shared.average_interval.lock(|interval| *interval);
             let duration = cx.shared.average_duration.lock(|duration| *duration);
 
-            let now = Mono::now();
-
-            if let (Some(cur_next_off), Some(cur_next_on), Some(interval), Some(duration)) =
-                (next_off, next_on, interval, duration)
-            {
-                if now > cur_next_on {
-                    cx.local.led.set_high();
-                    next_on = Some(cur_next_on + Duration::from_ticks(interval));
-                    next_off = Some(now + Duration::from_ticks(duration));
-                }
-                if now > cur_next_off {
-                    cx.local.led.set_low();
-                }
+            if let Some(interval) = interval {
+                cx.local.led.set_high();
+                Mono::delay(Duration::from_ticks(interval / 2)).await;
+                cx.local.led.set_low();
+                Mono::delay(Duration::from_ticks(interval / 2)).await;
             }
-            if interval != last_interval {
-                println!("updating");
-                next_on = Some(now);
-            }
-            last_interval = interval;
-            Mono::delay(1.millis()).await;
         }
     }
 
