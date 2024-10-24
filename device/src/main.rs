@@ -9,6 +9,7 @@ mod app {
     use esp_hal::rtc_cntl::sleep::TimerWakeupSource;
     use esp_hal::rtc_cntl::Rtc;
     use esp_println::println;
+    use rtic::Mutex;
     use rtic_monotonics::esp32c3::prelude::*;
     use rtic_monotonics::rtic_time::embedded_hal::digital::InputPin;
     use shared::TickCounter;
@@ -82,15 +83,48 @@ mod app {
 
     #[task(local=[led], shared=[average_interval, average_duration], priority = 2)]
     async fn blinker(mut cx: blinker::Context) {
+        let mut last_interval = None;
+        let mut next_on = None;
+        let mut next_off = None;
+
         loop {
+            let now = Mono::now();
+
             let interval = cx.shared.average_interval.lock(|interval| *interval);
             let duration = cx.shared.average_duration.lock(|duration| *duration);
 
-            if let Some(interval) = interval {
-                cx.local.led.set_high();
-                Mono::delay(Duration::from_ticks(interval / 2)).await;
-                cx.local.led.set_low();
-                Mono::delay(Duration::from_ticks(interval / 2)).await;
+            if interval != last_interval {
+                next_on = Some(now);
+                next_off = Some(
+                    now + duration
+                        .map(Duration::from_ticks)
+                        .unwrap_or(Duration::millis(50)),
+                );
+            }
+            last_interval = interval;
+
+            if let Some(next_on_tmp) = next_on {
+                if now > next_on_tmp {
+                    cx.local.led.set_high();
+                    next_on = Some(
+                        next_on_tmp
+                            + interval
+                                .map(Duration::from_ticks)
+                                .unwrap_or(Duration::millis(50)),
+                    );
+                    next_off = Some(
+                        next_on_tmp
+                            + duration
+                                .map(Duration::from_ticks)
+                                .unwrap_or(Duration::millis(50)),
+                    );
+                }
+            }
+
+            if let Some(next_off_tmp) = next_off {
+                if now > next_off_tmp {
+                    cx.local.led.set_low();
+                }
             }
         }
     }
@@ -101,35 +135,32 @@ mod app {
         println!("button");
 
         let now = Mono::now();
-
         let is_button_down = cx.local.button.is_low().expect("infallible");
-        let last_time = *cx.local.last_button_press;
 
-        match (is_button_down, last_time) {
-            (true, None) => *cx.local.last_button_press = Some(now),
-            (false, None) => {}
-            (true, Some(last)) => {
-                let diff = now - last;
+        if is_button_down {
+            if let Some(last_button_down) = *cx.local.last_button_press {
+                let diff = now - last_button_down;
 
                 cx.local.tempo_matcher.insert_new(diff.ticks());
                 if let Some(avg) = cx.local.tempo_matcher.average() {
                     cx.shared.average_interval.lock(|interval| {
-                        println!("updated interval: {:?}", interval);
                         *interval = Some(avg);
+                        println!("updated interval: {:?}", interval);
                     });
                 }
-                *cx.local.last_button_press = Some(now);
             }
-            (false, Some(last)) => {
-                let diff = now - last;
 
-                cx.local.length_matcher.insert_new(diff.ticks());
-                if let Some(avg) = cx.local.tempo_matcher.average() {
-                    cx.shared.average_duration.lock(|duration| {
-                        println!("updated duration: {:?}", duration);
-                        *duration = Some(avg);
-                    });
-                }
+            *cx.local.last_button_press = Some(now);
+        } else if let Some(last_button_down) = *cx.local.last_button_press {
+            // button up, with a known down press time
+            let diff = now - last_button_down;
+
+            cx.local.length_matcher.insert_new(diff.ticks());
+            if let Some(avg) = cx.local.length_matcher.average() {
+                cx.shared.average_duration.lock(|duration| {
+                    *duration = Some(avg);
+                    println!("updated duration: {:?}", duration);
+                });
             }
         }
     }
