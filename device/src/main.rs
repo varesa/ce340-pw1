@@ -3,11 +3,9 @@
 
 #[rtic::app(device = esp32c3, dispatchers=[FROM_CPU_INTR0, FROM_CPU_INTR1])]
 mod app {
-    use core::ops::Add;
     use esp_backtrace as _;
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
     use esp_println::println;
-    use rtic::Mutex;
     use rtic_monotonics::esp32c3::prelude::*;
     use rtic_monotonics::rtic_time::embedded_hal::digital::InputPin;
     use shared::MatchTicks;
