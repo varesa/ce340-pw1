@@ -1,4 +1,6 @@
 #![no_std]
+extern crate alloc;
+
 mod ringbuffer;
 mod ticks_matcher;
 
