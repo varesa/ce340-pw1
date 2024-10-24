@@ -112,17 +112,12 @@ mod app {
                 let diff = now - last;
 
                 cx.local.tempo_matcher.insert_new(diff.ticks());
-                let avg = cx
-                    .local
-                    .tempo_matcher
-                    .average()
-                    .expect("Not empty due to insert above");
-
-                cx.shared.average_interval.lock(|interval| {
-                    println!("updated interval: {:?}", interval);
-                    *interval = Some(avg);
-                });
-
+                if let Some(avg) = cx.local.tempo_matcher.average() {
+                    cx.shared.average_interval.lock(|interval| {
+                        println!("updated interval: {:?}", interval);
+                        *interval = Some(avg);
+                    });
+                }
                 *cx.local.last_button_press = Some(now);
             }
             (false, Some(last)) => {
