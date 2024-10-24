@@ -1,28 +1,19 @@
-# esp32c3-rtic-tau
+# PW1 Tap Tempo
 
-Repository for COMP.CE.340 Dependable Embedded Systems practical work 1 assignment. Repo structure:
+Project originally implemented in the [from-scratch branch](https://course-gitlab.tuni.fi/comp-ce-340-dependable-embedded-systems_fall2024/pw1-varemo/-/commits/from-scratch) before having access to the git repo / template. Full version history is available in that branch, but the final version was ported to the main branch as well.
 
-- `esp32c3`, code for the target.
-- `shared`, library for shared data structures.
+## Features
 
-## Software requirements
+- In addition to frequency of button presses, the duration the button was held down is counted.
 
-Software components needed for running the practical work 1 examples (**Already satisfied on course VMs**):
+- The rate and duration of blinks is read from as little as two keypresses, but up to 10 are counted for added precision. After 10, the oldest one is overwritten.
 
-- `probe-rs-tools` for flashing and debugging the target
-- A Rust toolchain from the `stable` channel (<https://rustup.rs/>).
+- When idle, the MCU is put to sleep to wait for interrupts
 
-We flash these examples using `cargo embed`, cargo-subcommand. Obtain the tools by running the following commands according to advice at [probe-rs](https://probe.rs/) site (**Already done on the course VM**):
+- Unit tests are implemented for the data structures and timing computation
 
-1. `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/probe-rs/probe-rs/releases/latest/download/probe-rs-tools-installer.sh | sh`
-2. Setup udev rules for probe-rs: <https://probe.rs/docs/getting-started/probe-setup/>
-3. Refresh udev rules `sudo udevadm control --reload-rules && sudo udevadm trigger`
+## Running
 
-## Running the examples
+The original from `from-scratch` can be run using `cargo run` which uses espflash and shows log messages using esp-println. The rebased version was modified to use RTT for prints and runs using `cargo embed`.
 
-ESP32-C3 programs can be run on the target device as follows.
-
-- Change to target directory:
-  - `cd esp32c3`
-- Use `cargo embed` to build & run an example, e.g.,
-  - `cargo embed --example blinky`
+There seem to be some issues using the RTT based console messages, which are not present with esp-println + espflash flash --monitor, but this only seems to affect the console and not the actual application itself so I did not investigate further.
