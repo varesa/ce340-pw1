@@ -97,9 +97,7 @@ mod app {
             }
             if interval != last_interval {
                 println!("updating");
-                cx.local.led.set_high();
-                next_on = Some(now + Duration::from_ticks(interval.unwrap()));
-                next_off = Some(now + Duration::from_ticks(duration.unwrap_or(500)))
+                next_on = Some(now);
             }
             last_interval = interval;
             Mono::delay(1.millis()).await;
