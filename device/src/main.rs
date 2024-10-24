@@ -85,16 +85,11 @@ mod app {
     }
 
     #[idle]
-    fn idle(cx: idle::Context) -> ! {
-        //println!("idle");
+    fn idle(_cx: idle::Context) -> ! {
         loop {
-            //println!("Sleeping");
-            /// SAFETY: No memory is accessed by the WFI (wait-for-interrupt) instruction. This
-            /// gates the CPU clock until an interrupt happens.
-            unsafe {
-                asm!("wfi")
-            };
-            //println!("waking");
+            // SAFETY: No memory is accessed by the WFI (wait-for-interrupt) instruction. This
+            // gates the CPU clock until an interrupt happens.
+            unsafe { asm!("wfi") };
         }
     }
 
