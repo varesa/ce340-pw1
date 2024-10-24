@@ -3,9 +3,11 @@
 
 #[rtic::app(device = esp32c3, dispatchers=[FROM_CPU_INTR0, FROM_CPU_INTR1])]
 mod app {
+    use core::ops::Add;
     use esp_backtrace as _;
     use esp_hal::gpio::{AnyPin, Event, Input, Io, Level, Output, Pull};
     use esp_println::println;
+    use rtic::Mutex;
     use rtic_monotonics::esp32c3::prelude::*;
     use rtic_monotonics::rtic_time::embedded_hal::digital::InputPin;
     use shared::MatchTicks;
@@ -69,16 +71,38 @@ mod app {
         loop {}
     }
 
-    #[task(local=[led], shared=[average_interval], priority = 2)]
+    #[task(local=[led], shared=[average_interval, average_duration], priority = 2)]
     async fn blinker(mut cx: blinker::Context) {
+        let mut last_interval = None;
+        let mut next_off = None;
+        let mut next_on = None;
+
         loop {
             let interval = cx.shared.average_interval.lock(|interval| *interval);
-            if let Some(interval) = interval {
-                Mono::delay(Duration::from_ticks(interval)).await;
-            } else {
-                Mono::delay(500.millis()).await;
-            };
-            cx.local.led.toggle();
+            let duration = cx.shared.average_duration.lock(|duration| *duration);
+
+            let now = Mono::now();
+
+            if let (Some(cur_next_off), Some(cur_next_on), Some(interval), Some(duration)) =
+                (next_off, next_on, interval, duration)
+            {
+                if now > cur_next_on {
+                    cx.local.led.set_high();
+                    next_on = Some(cur_next_on + Duration::from_ticks(interval));
+                    next_off = Some(now + Duration::from_ticks(duration));
+                }
+                if now > cur_next_off {
+                    cx.local.led.set_low();
+                }
+            }
+            if interval != last_interval {
+                println!("updating");
+                cx.local.led.set_high();
+                next_on = Some(now + Duration::from_ticks(interval.unwrap()));
+                next_off = Some(now + Duration::from_ticks(duration.unwrap_or(500)))
+            }
+            last_interval = interval;
+            Mono::delay(1.millis()).await;
         }
     }
 
@@ -106,6 +130,7 @@ mod app {
                     .expect("Not empty due to insert above");
 
                 cx.shared.average_interval.lock(|interval| {
+                    println!("updated interval: {:?}", interval);
                     *interval = Some(avg);
                 });
 
@@ -115,15 +140,12 @@ mod app {
                 let diff = now - last;
 
                 cx.local.length_matcher.insert_new(diff.ticks());
-                let avg = cx
-                    .local
-                    .tempo_matcher
-                    .average()
-                    .expect("Not empty due to insert above");
-
-                cx.shared.average_duration.lock(|interval| {
-                    *interval = Some(avg);
-                });
+                if let Some(avg) = cx.local.tempo_matcher.average() {
+                    cx.shared.average_duration.lock(|duration| {
+                        println!("updated duration: {:?}", duration);
+                        *duration = Some(avg);
+                    });
+                }
             }
         }
     }
